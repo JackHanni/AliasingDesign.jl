@@ -173,7 +173,12 @@
                 @test AliasingDesign.row_cost(pc, S) ≈ cost(c, prob, pool[S]) rtol = 1e-8
             end
         end
-        @test AliasingDesign.row_cost(AliasingDesign.PoolCache(Risk(), prob, pool), [5, 5]) == Inf
+        # A rank-deficient set below p (a repeated row) still has the exact minimum-norm cost.
+        for c in costs
+            pc = AliasingDesign.PoolCache(c, prob, pool)
+            @test AliasingDesign.row_cost(pc, [5, 5]) ≈ cost(c, prob, pool[[5, 5]]) rtol = 1e-8
+            @test AliasingDesign.row_cost(pc, [5, 5, 9]) ≈ cost(c, prob, pool[[5, 5, 9]]) rtol = 1e-8
+        end
         # A rank-deficient set has no fast cost.
         pc = AliasingDesign.PoolCache(Risk(), prob, pool)
         H, P1, P2, _ = AliasingDesign.set_matrices(pc, [1, 2, 3])
@@ -201,6 +206,30 @@
         r2 = exchange(c, prob, pool, start2; fast = true)
         @test r2.cost <= cost(c, prob, pool[start2])
         @test r2.cost ≈ cost(c, prob, pool[r2.selected])
+        # n < p from a rank-deficient start (repeated points in the pool): the exchange still moves.
+        # It used to score every such set Inf and stop with no swaps.
+        dpool = [pool; pool[5]; pool[5]]                      # indices 31, 32 repeat point 5
+        start3 = [5, 31, 32]                                  # rank 1 of 3
+        r3 = exchange(c, prob, dpool, start3; fast = true)
+        @test r3.swaps > 0
+        @test r3.cost < cost(c, prob, dpool[start3])
+        @test r3.cost ≈ cost(c, prob, dpool[r3.selected])
+        # n ≥ p from a rank-deficient start: H is singular there, so the p × p formulas scored the
+        # set and every swap from it Inf and the exchange stopped. The row (K⁺) formulas are exact for
+        # any rows, including n ≥ p, so the exchange scores those sets with them until full rank.
+        dpool4 = [pool; fill(pool[5], 4)]                     # indices 31–34 repeat point 5
+        start4 = [5, 31, 32, 33, 34]                          # n = 5 ≥ p = 4, rank 1
+        for c4 in costs
+            pc4 = AliasingDesign.PoolCache(c4, prob, dpool4)
+            for T in (start4, [5, 9, 31, 32, 33], sort(randperm(rng, 30)[1:7]))   # rank 1, 2, 4
+                @test AliasingDesign.row_cost(pc4, T) ≈ cost(c4, prob, dpool4[T]) rtol = 1e-8
+            end
+        end
+        r4 = exchange(c, prob, dpool4, start4; fast = true)
+        @test r4.swaps > 0
+        @test r4.cost < cost(c, prob, dpool4[start4])
+        @test r4.cost ≈ cost(c, prob, dpool4[r4.selected])
+        @test AliasingDesign.fullcolrank(AliasingDesign.PoolCache(c, prob, dpool4), r4.selected)
         @test_throws ArgumentError exchange(c, prob, pool, [1, 1, 2]; fast = true)
         @test_throws ArgumentError greedy_select(Risk(L2Norm()), prob, pool, 6)
     end

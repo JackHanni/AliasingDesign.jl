@@ -105,12 +105,14 @@ function fast_cost(pc::PoolCache, H, P1, P2, n)
     end
 end
 
-# n < p: the cost of the set S from n × n blocks; Inf if K = M Mᵀ is not positive definite.
+# n < p: the cost of the set S from n × n blocks. M⁺ = Mᵀ K⁺ holds for any M, and every formula
+# above uses only K⁺ K K⁺ = K⁺, so K⁺ serves where K = M Mᵀ is singular (rank-deficient rows, e.g. two
+# structures with the same modeled correlations). Without that, a rank-deficient set scored Inf, as
+# did every single swap from it, and the exchange stopped at once.
 function row_cost(pc::PoolCache, S)
     n = length(S)
-    F = cholesky(Symmetric(pc.XX[S, S]); check = false)
-    issuccess(F) || return Inf
-    Ki = inv(F)
+    Ki = row_kinv(pc, S)
+    Ki === nothing && return Inf
     τ = noise_level(pc.c)
     if base_cost(pc.c) isa Aliasing
         return sum(Ki .* view(pc.L, S, S)) + τ * n * tr(Ki)
@@ -119,6 +121,27 @@ function row_cost(pc::PoolCache, S)
         S_risk = (pc.trGΣ + pc.c0 - 2 * sum(Ki .* view(pc.T, S, S)) + sum((Ki * pc.Φ[S, S] * Ki) .* ES)) / pc.n_P
         return S_risk + τ * n * sum((Ki * Ki) .* ES) / pc.n_P
     end
+end
+
+# K⁻¹ for K = X_S X_Sᵀ by Cholesky when K is well conditioned; otherwise K⁺ = U diag(1/σ²) Uᵀ from
+# the SVD of X_S, dropping singular values with pinv's default tolerance, so the rank decision
+# matches the exact `cost` (which uses pinv(M_TM)). Forming K squares the condition number, so a
+# Cholesky pivot below √(n eps) of the largest diagonal entry also takes the SVD path.
+function row_kinv(pc::PoolCache, S)
+    if length(S) <= pc.p                    # with more rows than columns, K is always singular
+        K = pc.XX[S, S]
+        F = cholesky(Symmetric(K); check = false)
+        if issuccess(F)
+            piv = minimum(abs2, diag(F.U))
+            piv > sqrt(length(S) * eps()) * maximum(diag(K)) && return inv(F)
+        end
+    end
+    XS = pc.X[S, :]
+    all(iszero, XS) && return nothing
+    D = svd(XS)
+    keep = D.S .> eps() * minimum(size(XS)) * D.S[1]
+    U = D.U[:, keep]
+    return (U ./ D.S[keep]' .^ 2) * U'
 end
 
 # H, P₁, P₂ and B = L[:, S] X_S (row k: b_kᵀ = Σ_{i∈S} L_ki x_iᵀ) for the set S.
@@ -227,22 +250,33 @@ function greedy_select(c::DesignCost, prob::DesignProblem, pool, n; start = Int[
     return (; selected = sort(S), path)
 end
 
-# Fast exchange (called by `exchange(...; fast = true)`). Additions to try: for n ≥ p, the
-# `candidates` lowest first variations at weight 1/n on the selection (as in the exact exchange);
-# for n < p, where that weighted fit does not exist, the `candidates` best single additions.
+# Whether the rows S have full column rank p (pinv's rank tolerance, as in the exact `cost`), so
+# that the p × p formulas, which assume B = I, apply.
+fullcolrank(pc::PoolCache, S) = length(S) >= pc.p && rank(pc.X[S, :]) == pc.p
+
+# Fast exchange (called by `exchange(...; fast = true)`). Two scoring modes:
+#   p × p mode, for a set of full column rank (needs n ≥ p): trial swaps by rank-two updates of H,
+#     P₁, P₂; additions ranked by the first variation at weight 1/n on the selection (as in the
+#     exact exchange);
+#   row mode, for n < p or a rank-deficient set with n ≥ p: trial swaps by the n × n block costs
+#     with K⁺ (exact for any rows); additions ranked by the cost after adding each candidate.
+# A rank-deficient set has a singular H, so in p × p mode it and every swap from it would score Inf
+# and the exchange would stop at once (as a rounded set near p could). Row mode is used until a swap
+# makes the set full rank, then the exchange switches to p × p mode.
 function fast_exchange(c::DesignCost, prob::DesignProblem, pool, selected; candidates, maxiter, verify = 3)
     N, n, p = length(pool), length(selected), prob.p
     allunique(selected) || throw(ArgumentError("selected indices must be distinct"))
-    under = n < p
-    pc = PoolCache(c, prob, pool; underdetermined = under)
     S = sort(collect(selected))
-    mats = under ? nothing : set_matrices(pc, S)
+    pc = PoolCache(c, prob, pool; underdetermined = n < p)
+    full = n >= p && fullcolrank(pc, S)
+    n >= p && !full && (pc = PoolCache(c, prob, pool; underdetermined = true))   # row mode needs K
+    mats = full ? set_matrices(pc, S) : nothing
     S_exact = cost(c, prob, pool[S])
     swaps = 0
     for _ in 1:maxiter
         outside = setdiff(1:N, S)
         isempty(outside) && break
-        rank_by = if under
+        rank_by = if !full
             trials_row_add(pc, S, outside)
         else
             w = zeros(N)
@@ -251,7 +285,7 @@ function fast_exchange(c::DesignCost, prob::DesignProblem, pool, selected; candi
         end
         tries = outside[partialsortperm(rank_by, 1:min(candidates, length(outside)))]
         pairs = [(k, j) for k in eachindex(S) for j in tries]
-        trial = under ? trials_row_swap(pc, S, pairs) : trials_swap(pc, mats..., S, pairs)
+        trial = full ? trials_swap(pc, mats..., S, pairs) : trials_row_swap(pc, S, pairs)
         accepted = false
         for t in partialsortperm(trial, 1:min(verify, length(trial)))
             isfinite(trial[t]) || break
@@ -260,7 +294,8 @@ function fast_exchange(c::DesignCost, prob::DesignProblem, pool, selected; candi
             S′_exact = cost(c, prob, pool[S′])
             if S′_exact < S_exact
                 S, S_exact = S′, S′_exact
-                under || (mats = set_matrices(pc, S))     # rebuilt, so no rounding drift
+                n >= p && !full && (full = fullcolrank(pc, S))
+                full && (mats = set_matrices(pc, S))     # rebuilt, so no rounding drift
                 swaps += 1
                 accepted = true
                 break

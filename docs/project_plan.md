@@ -84,22 +84,30 @@ $$
 When $n < p$, $G_{\mathcal{MM}}$ is singular: $B$ is a projection, $I - B \ne 0$, and $A$ must be
 computed with the pseudoinverse as in (3).
 
-**Rows, columns, and the two regimes.** Throughout, $n$ is the number of *rows* of the fit (training
+**Rows, columns, and rank.** Throughout, $n$ is the number of *rows* of the fit (training
 samples: DFT calculations, measurements) and $p$ the number of *columns* (modeled basis functions:
 the clusters kept in the fit). The truth has $p + q$ columns; the $q$ unmodeled ones are the source
-of aliasing. The user fixes $p$ (the model) and the budget $n$; the design chooses *which* $n$ rows.
-Both regimes matter, because experiments are expensive and $n$ is often near or below $p$:
+of aliasing. The user fixes $p$ (the model); the cost of each experiment fixes the budget $n$; the
+design chooses *which* $n$ rows. What decides the regime is the rank
+$r = \operatorname{rank} M_{\mathcal{TM}} \le \min(n, p)$, not $n$ by itself:
 
-| Regime | Fit $\hat\theta_{\mathcal M} = M_{\mathcal{TM}}^+ y_{\mathcal T}$ | $B$ | Error terms in (6) |
+| Rank | Fit $\hat\theta_{\mathcal M} = M_{\mathcal{TM}}^+ y_{\mathcal T}$ | $B$ | Error terms in (6) |
 |---|---|---|---|
-| $n > p$ (more rows than columns) | least squares, unique | $I$ | aliasing $A$, model insufficiency, noise |
-| $n = p$ (interpolation threshold) | interpolates the data | $I$ | the same; random designs often have a near-zero singular value here, so $M_{\mathcal{TM}}^+$ and their risk spike |
-| $n < p$ (more columns than rows) | minimum-norm solution among many exact fits | projection onto the row space | plus data insufficiency $(I - B)\theta_{\mathcal M}$ |
+| $r = p$ (full column rank) | least squares, unique | $I$ | aliasing $A$, model insufficiency, noise |
+| $r < p$ (rank-deficient) | minimum-norm solution among many exact fits | projection onto the row space | plus data insufficiency $(I - B)\theta_{\mathcal M}$ |
 
-Below $p$ the result depends on the estimator; the plan and the package use the minimum-norm
-fit $M_{\mathcal{TM}}^+ y$ in every regime, as the GAD paper does. Its pseudoinverse can be written
-from either side, $M^+ = (M^\top M)^{-1} M^\top$ for $n \ge p$ and $M^+ = M^\top (M M^\top)^{-1}$ for
-$n < p$ (full rank), which is what the fast pool selection uses (*Discrete domains*).
+$r < p$ whenever the training rows cannot tell some modeled columns apart: always when $n < p$, and
+also when $n \ge p$ if the chosen rows are linearly dependent on those columns (for a pool, e.g.
+structures whose correlation vectors coincide on the first $p$ clusters). Near a rank drop the
+smallest singular value of $M_{\mathcal{TM}}$ is tiny, so $M_{\mathcal{TM}}^+$ and the risk spike;
+for random training sets this happens around $n = p$. When the budget is small next to $p$
+(because each experiment is costly, not because of the matrix), choosing rows that keep $r = p$ and
+$M_{\mathcal{TM}}$ well conditioned is where the design matters most.
+
+When $r < p$ the result depends on the estimator; the plan and the package use the minimum-norm
+fit $M_{\mathcal{TM}}^+ y$ in every case, as the GAD paper does. Its pseudoinverse can be written
+from either side, $M^+ = (M^\top M)^{-1} M^\top$ when $r = p$ and $M^+ = M^\top (M M^\top)^{-1}$ when
+$r = n$ (full row rank), which is what the fast pool selection uses (*Discrete domains*).
 
 Predicting with $\hat y_{\mathcal P} = M_{\mathcal{PM}}\hat\theta_{\mathcal M}$ and substituting (3) gives the prediction error
 
@@ -118,7 +126,7 @@ $$
 
 | Term                | Operator           | Meaning                                                                        |
 | ------------------- | ------------------ | ------------------------------------------------------------------------------ |
-| Data insufficiency  | $I - B$          | Modeled directions the data cannot pin down (zero when $n \ge p$, full rank) |
+| Data insufficiency  | $I - B$          | Modeled directions the data cannot pin down (zero exactly when $\operatorname{rank} M_{\mathcal{TM}} = p$) |
 | Aliasing            | $A$              | Unmodeled signal leaking into the fitted parameters                            |
 | Model insufficiency | $I_{\mathcal U}$ | Signal the model cannot represent                                              |
 

@@ -14,8 +14,7 @@
 #              baseline, not the method of the plan.
 # The plan's method, at the budgets SPARSE (multiples of p; one optimization per budget):
 #   Fisher–Rao + rounding  steps 1–3: capped Fisher–Rao flow on the pool (cap 1/n), n largest weights;
-#   steps 1–4              that set refined by exchange (step 4) on the exact finite-n cost;
-#   greedy + step 4        the greedy set refined by the same exchange.
+#   steps 1–4              that set refined by exchange (step 4) on the exact finite-n cost.
 # Exchange: `exchange(...; fast = true)`, EXCHANGE_SWEEPS swaps, EXCHANGE_CANDIDATES candidates.
 #
 # Each set is scored on the held-out structures (the rest of the pool), as in
@@ -24,7 +23,7 @@
 #
 # Figures:
 #   budget_p<p>.png  per p: one panel per quantity against n, with n = p marked;
-#   savings.png      random structures needed to match greedy + step 4, ÷ n (median random set);
+#   savings.png      random structures needed to match steps 1–4, ÷ n (median random set);
 #   method.png       per p: the design cost of the relaxed optimum and of each selection, vs n.
 #
 # Settings: P_LIST ("50,100,300"), N_GRID (200), N_RANDOM (20), N_TRUTHS (50), NOISE (1e-3),
@@ -105,23 +104,21 @@ for p in P_LIST
                                  maxiter = EXCHANGE_SWEEPS, fast = true)
         full = ex(rounded)
         g = sort(greedy[1:n])
-        gx = ex(g)
-        sets = ["Fisher–Rao + rounding" => rounded, "steps 1–4" => full.selected,
-                "greedy + step 4" => gx.selected]
+        sets = ["Fisher–Rao + rounding" => rounded, "steps 1–4" => full.selected]
         for (name, train) in sets
             push!(sparse_rows, row(p, n, name, score(train, p)))
         end
-        S = [cost(c, prob, POOL[s]) for s in (rounded, full.selected, g, gx.selected)]
+        S = [cost(c, prob, POOL[s]) for s in (rounded, full.selected, g)]
         push!(cost_rows, (p, n, rel.cost, S...))
-        @printf("  n = %4d: relaxed %.4g | rounded %.4g → steps 1–4 %.4g (%d swaps) | greedy %.4g → +step 4 %.4g (%d swaps) | %.1f min\n",
-                n, rel.cost, S[1], S[2], full.swaps, S[3], S[4], gx.swaps, (time() - t1) / 60); flush(stdout)
+        @printf("  n = %4d: relaxed %.4g | rounded %.4g → steps 1–4 %.4g (%d swaps) | greedy %.4g | %.1f min\n",
+                n, rel.cost, S[1], S[2], full.swaps, S[3], (time() - t1) / 60); flush(stdout)
     end
     @printf("p = %d done in %.1f min\n", p, (time() - t0) / 60); flush(stdout)
 end
 write_table(joinpath(OUT, "budget_dense.csv"), HEADER, dense_rows)
 write_table(joinpath(OUT, "budget_sparse.csv"), HEADER, sparse_rows)
 write_table(joinpath(OUT, "method_costs.csv"),
-            ["p", "n", "relaxed", "fisher_rao_rounding", "steps_1_4", "greedy", "greedy_step4"], cost_rows)
+            ["p", "n", "relaxed", "fisher_rao_rounding", "steps_1_4", "greedy"], cost_rows)
 
 # ---------------------------------------------------------------- figures
 family(name) = startswith(name, "random") ? "random" : name
@@ -134,8 +131,7 @@ q(v, a) = (f = filter(isfinite, v); isempty(f) ? NaN : quantile(f, a))
 const PANELS = [(4, "expected risk"), (5, "held-out risk (truth: prior)"), (6, "held-out risk (truth: unit)"),
                 (7, "expected aliasing"), (8, "aliasing norm ‖A‖₂")]
 const STYLE = Dict("natural" => (:darkorange, :solid), "greedy" => (:purple, :solid),
-                   "Fisher–Rao + rounding" => (:green, :diamond), "steps 1–4" => (:red, :circle),
-                   "greedy + step 4" => (:black, :star5))
+                   "Fisher–Rao + rounding" => (:green, :diamond), "steps 1–4" => (:red, :circle))
 
 for p in P_LIST
     fig = plot(layout = (length(PANELS), 1), size = (900, 300 * length(PANELS)), yscale = :log10,
@@ -150,7 +146,7 @@ for p in P_LIST
             ns, v = pick(dense_rows, p, fam, col)
             plot!(fig[k], ns, first.(v); color = STYLE[fam][1], label = fam == "greedy" ? "greedy (baseline)" : "natural ordering")
         end
-        for fam in ("Fisher–Rao + rounding", "steps 1–4", "greedy + step 4")
+        for fam in ("Fisher–Rao + rounding", "steps 1–4")
             ns, v = pick(sparse_rows, p, fam, col)
             plot!(fig[k], ns, first.(v); color = STYLE[fam][1], marker = STYLE[fam][2], ms = 4, lw = 1, label = fam)
         end
@@ -160,15 +156,15 @@ for p in P_LIST
     save_figure(fig, joinpath(OUT, "budget_p$(p).png"))
 end
 
-# Savings: the smallest budget past which the median random set has reached the greedy + step 4
+# Savings: the smallest budget past which the median random set has reached the steps 1–4
 # risk (held-out, prior truth), on the dense grid; NaN if it never does within 4p. Shown for n ≥ p.
 savings = plot(size = (800, 450), xlabel = "budget n / p", ylabel = "random structures needed ÷ n",
-               title = "Random structures needed to match greedy + step 4 (held-out risk, prior truth)",
+               title = "Random structures needed to match steps 1–4 (held-out risk, prior truth)",
                titlefontsize = 10, legend = :topleft)
 for p in P_LIST
     ns, v = pick(dense_rows, p, "random", 5)
     med = [q(x, 0.5) for x in v]
-    nb, vb = pick(sparse_rows, p, "greedy + step 4", 5)
+    nb, vb = pick(sparse_rows, p, "steps 1–4", 5)
     ratio = map(zip(nb, first.(vb))) do (n, target)
         j = findfirst(i -> ns[i] >= n && med[i] <= target, eachindex(ns))
         j === nothing ? NaN : ns[j] / n
@@ -185,8 +181,7 @@ for (i, p) in enumerate(P_LIST)
     ns = [r[2] for r in rs]
     for (j, label, color, m) in ((3, "relaxed optimum (steps 1–2)", :gray, :none),
                                  (4, "Fisher–Rao + rounding", :green, :diamond),
-                                 (5, "steps 1–4", :red, :circle), (6, "greedy (baseline)", :purple, :utriangle),
-                                 (7, "greedy + step 4", :black, :star5))
+                                 (5, "steps 1–4", :red, :circle), (6, "greedy (baseline)", :purple, :utriangle))
         plot!(fig[i], ns, [r[j] for r in rs]; label, color, marker = m, ms = 4)
     end
     vline!(fig[i], [p]; color = :gray, linestyle = :dash, label = "n = p")

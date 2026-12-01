@@ -1,0 +1,3 @@
+K (ce_budget + sloppy)=15578616
+L (ce_budget p=100, 200 sweeps, fixed exchange)=15921196
+M (ce_budget p=100, 200 sweeps, rank + chosen structures)=15924144

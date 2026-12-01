@@ -1,0 +1,1 @@
+usage: sbatch experiments/slurm/run.sh experiments/<script>.jl [more.jl ...]

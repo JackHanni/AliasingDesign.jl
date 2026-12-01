@@ -1,0 +1,52 @@
+job 15594549 on m12-1-3: experiments/ce_budget.jl with 32 threads (Fri 20 Nov 2026 10:53:08 PM MST)
+loaded 2346 structures × 2344 clusters from experiments/data; the true model uses the first 2344
+p = 50: greedy path to n = 200 in 0.2 min
+  n =   12: relaxed 1.333 | rounded 3.805 → steps 1–4 2.121 (16 swaps) | greedy 2.123 → +step 4 2.104 (4 swaps) | 1.0 min
+  n =   25: relaxed 1.333 | rounded 6.817 → steps 1–4 6.817 (0 swaps) | greedy 2.223 → +step 4 2.187 (7 swaps) | 1.0 min
+  n =   38: relaxed 1.333 | rounded 33.82 → steps 1–4 33.82 (0 swaps) | greedy 2.574 → +step 4 2.568 (1 swaps) | 1.9 min
+  n =   45: relaxed 1.333 | rounded 46.96 → steps 1–4 46.96 (0 swaps) | greedy 3.045 → +step 4 3.021 (1 swaps) | 0.9 min
+  n =   50: relaxed 1.333 | rounded 2090 → steps 1–4 2090 (0 swaps) | greedy 3.769 → +step 4 3.769 (0 swaps) | 0.7 min
+  n =   55: relaxed 1.333 | rounded 2000 → steps 1–4 2000 (0 swaps) | greedy 3.027 → +step 4 3.027 (0 swaps) | 2.0 min
+  n =   62: relaxed 1.333 | rounded 484.2 → steps 1–4 484.2 (0 swaps) | greedy 2.591 → +step 4 2.591 (0 swaps) | 0.8 min
+  n =   75: relaxed 1.333 | rounded 597.5 → steps 1–4 597.5 (0 swaps) | greedy 2.176 → +step 4 2.16 (4 swaps) | 1.9 min
+  n =  100: relaxed 1.333 | rounded 12.39 → steps 1–4 2.267 (30 swaps) | greedy 1.843 → +step 4 1.818 (21 swaps) | 1.0 min
+  n =  150: relaxed 1.333 | rounded 3.361 → steps 1–4 1.841 (30 swaps) | greedy 1.595 → +step 4 1.594 (2 swaps) | 0.8 min
+  n =  200: relaxed 1.333 | rounded 2.308 → steps 1–4 1.655 (30 swaps) | greedy 1.506 → +step 4 1.505 (2 swaps) | 0.8 min
+p = 50 done in 15.8 min
+p = 100: greedy path to n = 400 in 1.0 min
+  n =   25: relaxed 1.195 | rounded 4.919 → steps 1–4 2.006 (30 swaps) | greedy 5.281 → +step 4 2.558 (11 swaps) | 2.5 min
+  n =   50: relaxed 1.195 | rounded 166.2 → steps 1–4 166.2 (0 swaps) | greedy 7.43 → +step 4 6.855 (4 swaps) | 2.3 min
+  n =   75: relaxed 1.195 | rounded 1056 → steps 1–4 1056 (0 swaps) | greedy 16.79 → +step 4 16.79 (0 swaps) | 1.4 min
+  n =   90: relaxed 1.195 | rounded 14.9 → steps 1–4 14.9 (0 swaps) | greedy 307.8 → +step 4 307.8 (0 swaps) | 2.3 min
+  n =  100: relaxed 1.195 | rounded 6.559 → steps 1–4 6.559 (0 swaps) | greedy 5.512e+04 → +step 4 5.512e+04 (0 swaps) | 0.9 min
+  n =  110: relaxed 1.195 | rounded 5.404 → steps 1–4 5.404 (0 swaps) | greedy 80.2 → +step 4 80.2 (0 swaps) | 0.8 min
+  n =  125: relaxed 1.195 | rounded 5.163 → steps 1–4 5.163 (0 swaps) | greedy 35.63 → +step 4 4.315 (30 swaps) | 2.7 min
+  n =  150: relaxed 1.195 | rounded 11.51 → steps 1–4 11.51 (0 swaps) | greedy 4.351 → +step 4 2.605 (30 swaps) | 1.2 min
+  n =  200: relaxed 1.195 | rounded 12.11 → steps 1–4 2.16 (30 swaps) | greedy 2.027 → +step 4 1.808 (30 swaps) | 3.5 min
+  n =  300: relaxed 1.195 | rounded 1.907 → steps 1–4 1.585 (30 swaps) | greedy 1.48 → +step 4 1.45 (30 swaps) | 3.6 min
+  n =  400: relaxed 1.195 | rounded 1.604 → steps 1–4 1.432 (30 swaps) | greedy 1.353 → +step 4 1.342 (30 swaps) | 2.1 min
+p = 100 done in 28.3 min
+p = 300: greedy path to n = 1200 in 31.3 min
+  n =   75: relaxed 0.6492 | rounded 3.704 → steps 1–4 3.704 (0 swaps) | greedy 1.53 → +step 4 1.502 (23 swaps) | 4.2 min
+  n =  150: relaxed 0.6492 | rounded 11.07 → steps 1–4 11.07 (0 swaps) | greedy 1.574 → +step 4 1.535 (30 swaps) | 1.8 min
+  n =  225: relaxed 0.6492 | rounded 5362 → steps 1–4 5362 (0 swaps) | greedy 2.821 → +step 4 2.809 (2 swaps) | 1.2 min
+  n =  270: relaxed 0.6492 | rounded 8490 → steps 1–4 8490 (0 swaps) | greedy 859.5 → +step 4 122.8 (7 swaps) | 4.5 min
+  n =  300: relaxed 0.6492 | rounded 1.291e+04 → steps 1–4 1.291e+04 (0 swaps) | greedy 759.4 → +step 4 759.4 (0 swaps) | 1.4 min
+  n =  330: relaxed 0.6492 | rounded 2.55e+04 → steps 1–4 2.55e+04 (0 swaps) | greedy 9.327 → +step 4 4.046 (30 swaps) | 8.7 min
+  n =  375: relaxed 0.6492 | rounded 14.12 → steps 1–4 3.59 (30 swaps) | greedy 2.767 → +step 4 2.143 (30 swaps) | 17.6 min
+  n =  450: relaxed 0.6492 | rounded 2.929 → steps 1–4 1.829 (30 swaps) | greedy 1.502 → +step 4 1.372 (30 swaps) | 20.7 min
+  n =  600: relaxed 0.6492 | rounded 1.286 → steps 1–4 1.08 (30 swaps) | greedy 0.9913 → +step 4 0.9622 (30 swaps) | 28.6 min
+  n =  900: relaxed 0.6492 | rounded 0.8325 → steps 1–4 0.7899 (30 swaps) | greedy 0.7639 → +step 4 0.757 (30 swaps) | 37.7 min
+  n = 1200: relaxed 0.6492 | rounded 0.7129 → steps 1–4 0.7045 (30 swaps) | greedy 0.7022 → +step 4 0.7 (30 swaps) | 50.5 min
+p = 300 done in 214.5 min
+Precompiling packages...
+   1907.4 ms  ✓ AliasingDesign
+  1 dependency successfully precompiled in 4 seconds. 22 already precompiled.
+  wrote output/ce_budget/budget_dense.csv
+  wrote output/ce_budget/budget_sparse.csv
+  wrote output/ce_budget/method_costs.csv
+  wrote output/ce_budget/budget_p50.png
+  wrote output/ce_budget/budget_p100.png
+  wrote output/ce_budget/budget_p300.png
+  wrote output/ce_budget/savings.png
+  wrote output/ce_budget/method.png

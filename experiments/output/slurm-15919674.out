@@ -1,0 +1,21 @@
+job 15919674 on m12-1-5: experiments/ce_budget.jl with 32 threads (Tue 01 Dec 2026 10:03:54 AM MST)
+loaded 2346 structures × 2344 clusters from experiments/data; the true model uses the first 2344
+p = 100: greedy path to n = 400 in 1.2 min
+  n =   25: relaxed 1.195 | rounded 4.919 → steps 1–4 2.006 (30 swaps) | greedy 5.281 | 2.6 min
+  n =   50: relaxed 1.195 | rounded 166.2 → steps 1–4 166.2 (0 swaps) | greedy 7.43 | 2.2 min
+  n =   75: relaxed 1.195 | rounded 1056 → steps 1–4 1056 (0 swaps) | greedy 16.79 | 1.4 min
+  n =   90: relaxed 1.195 | rounded 14.9 → steps 1–4 14.9 (0 swaps) | greedy 307.8 | 2.3 min
+  n =  100: relaxed 1.195 | rounded 6.559 → steps 1–4 6.559 (0 swaps) | greedy 5.512e+04 | 0.9 min
+  n =  110: relaxed 1.195 | rounded 5.404 → steps 1–4 5.404 (0 swaps) | greedy 80.2 | 0.8 min
+  n =  125: relaxed 1.195 | rounded 5.163 → steps 1–4 5.163 (0 swaps) | greedy 35.63 | 2.3 min
+  n =  150: relaxed 1.195 | rounded 11.51 → steps 1–4 11.51 (0 swaps) | greedy 4.351 | 0.8 min
+  n =  200: relaxed 1.195 | rounded 12.11 → steps 1–4 2.16 (30 swaps) | greedy 2.027 | 3.0 min
+  n =  300: relaxed 1.195 | rounded 1.907 → steps 1–4 1.585 (30 swaps) | greedy 1.48 | 2.9 min
+  n =  400: relaxed 1.195 | rounded 1.604 → steps 1–4 1.432 (30 swaps) | greedy 1.353 | 1.2 min
+p = 100 done in 25.3 min
+  wrote output/ce_budget/budget_dense.csv
+  wrote output/ce_budget/budget_sparse.csv
+  wrote output/ce_budget/method_costs.csv
+  wrote output/ce_budget/budget_p100.png
+  wrote output/ce_budget/savings.png
+  wrote output/ce_budget/method.png

@@ -81,7 +81,7 @@ function synthetic_truths(X, prior; n_truths = 50, noise = 1e-3, kind = :prior, 
 end
 
 """
-    risks(X, prior, train, p, truths) -> (; expected, heldout, expected_alias, param_alias, aliasing_norm)
+    risks(X, prior, train, p, truths) -> (; expected, heldout, expected_alias, param_alias, aliasing_norm, rank)
 
 The errors of the fit θ̂ = M⁺y on the structures `train`, modeling the first `p` clusters. Risks are
 measured on the held-out structures (the rest of the pool):
@@ -100,6 +100,8 @@ the data-insufficiency part, so this isolates aliasing for any n and p):
 - `expected_alias` (expected aliasing): E‖θ̂_M − B θ_M‖² = ‖A Σ_U^{1/2}‖²_F + σ²‖M⁺‖²_F, from the
   design alone: the plan's S_alias (8) plus the noise term τV of (9a).
 - `param_alias` (parameter aliasing): ‖θ̂_M − B θ_M‖² for the actual fits, averaged over the truths.
+- `rank`: the rank of the modeled training block M_TM (pinv's tolerance); below p, some modeled
+  directions are left undetermined (I − B ≠ 0).
 - `aliasing_norm`: the GAD paper's aliasing norm ‖A‖₂ = σ_max(A), unweighted and label-free, for
   comparison with the paper's figures (see the plan, *Expected aliasing, and why not the paper's ‖A‖*).
 """
@@ -144,5 +146,5 @@ function risks(X, prior, train, p, truths; test = setdiff(axes(X, 1), train), M 
     end
     aliasing_norm = isempty(C) ? 0.0 : first(svdvals(C))
     return (; expected, heldout = many ? heldout : only(heldout), expected_alias,
-            param_alias = many ? param_alias : only(param_alias), aliasing_norm)
+            param_alias = many ? param_alias : only(param_alias), aliasing_norm, rank = r)
 end

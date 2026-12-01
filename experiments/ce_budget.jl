@@ -21,6 +21,10 @@
 # cluster_expansion_paper.jl: expected risk (from the design alone), held-out risk for both truth
 # kinds (prior and unit-variance ECIs), expected aliasing, and the paper's ‖A‖₂.
 #
+# Tables: budget_dense.csv and budget_sparse.csv (one row per set: costs, risks, and the rank of
+# its modeled block M_TM), method_costs.csv, and training_sets.csv (the structures chosen by steps
+# 1–3, steps 1–4 and greedy at each sparse budget, as pool indices).
+#
 # Figures:
 #   budget_p<p>.png  per p: one panel per quantity against n, with n = p marked;
 #   savings.png      random structures needed to match steps 1–4, ÷ n (median random set);
@@ -60,18 +64,18 @@ grid(p) = filter(n -> 1 <= n <= NPOOL - 1,
 sparse(p) = filter(n -> 1 <= n <= NPOOL - 1, unique(round.(Int, SPARSE .* p)))
 
 const NAN_SCORE = (; expected = NaN, heldout = fill(NaN, length(TRUTH_KINDS)), expected_alias = NaN,
-                   param_alias = fill(NaN, length(TRUTH_KINDS)), aliasing_norm = NaN)
+                   param_alias = fill(NaN, length(TRUTH_KINDS)), aliasing_norm = NaN, rank = -1)
 score(train, p) = try
     risks(X, PRIOR, train, p, TRUTHS)
 catch e
     println("  p = $p, n = $(length(train)) failed: ", sprint(showerror, e)); flush(stdout)
     NAN_SCORE
 end
-row(p, n, design, r) = (p, n, design, r.expected, r.heldout..., r.expected_alias, r.aliasing_norm)
+row(p, n, design, r) = (p, n, design, r.expected, r.heldout..., r.expected_alias, r.aliasing_norm, r.rank)
 const HEADER = ["p", "n", "design", "expected_risk", ("heldout_risk_truth_$k" for k in TRUTH_KINDS)...,
-                "expected_aliasing", "aliasing_norm_2"]
+                "expected_aliasing", "aliasing_norm_2", "rank"]
 
-dense_rows, sparse_rows, cost_rows = Any[], Any[], Any[]
+dense_rows, sparse_rows, cost_rows, set_rows = Any[], Any[], Any[], Any[]
 rng = Xoshiro(21)
 for p in P_LIST
     t0 = time()
@@ -108,6 +112,9 @@ for p in P_LIST
         for (name, train) in sets
             push!(sparse_rows, row(p, n, name, score(train, p)))
         end
+        for (name, train) in [sets; "greedy" => g]
+            push!(set_rows, (p, n, name, join(sort(train), " ")))
+        end
         S = [cost(c, prob, POOL[s]) for s in (rounded, full.selected, g)]
         push!(cost_rows, (p, n, rel.cost, S...))
         @printf("  n = %4d: relaxed %.4g | rounded %.4g → steps 1–4 %.4g (%d swaps) | greedy %.4g | %.1f min\n",
@@ -117,6 +124,7 @@ for p in P_LIST
 end
 write_table(joinpath(OUT, "budget_dense.csv"), HEADER, dense_rows)
 write_table(joinpath(OUT, "budget_sparse.csv"), HEADER, sparse_rows)
+write_table(joinpath(OUT, "training_sets.csv"), ["p", "n", "design", "structures"], set_rows)
 write_table(joinpath(OUT, "method_costs.csv"),
             ["p", "n", "relaxed", "fisher_rao_rounding", "steps_1_4", "greedy"], cost_rows)
 

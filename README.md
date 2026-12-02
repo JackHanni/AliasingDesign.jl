@@ -6,7 +6,7 @@ that minimize the expected prediction risk projected by the **Generalized Aliasi
 (GAD)**. The risk depends only on the design, not on the labels, so the design is chosen *before*
 anything is measured.
 
-A Theory of Predictive Modeling (CS 580 / PHSCS 513R) class project at BYU, by Jack Hanni.
+A Theory of Predictive Modeling (CS 580) class project at BYU, by Jack Hanni.
 
 ## The idea
 

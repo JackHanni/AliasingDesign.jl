@@ -268,7 +268,7 @@
     set par(leading: 0.3em, spacing: 0.3em)
     text(size: 52pt)[Theory of \ Predictive \ Modeling]
     v(0.1in)
-    text(size: 36pt)[CS 580 / \ PHSCS 513R]
+    text(size: 40pt)[CS 580]
   })))
 #context {
   let s = measure(course)

@@ -1,37 +1,180 @@
 # AliasingDesign.jl
 
-Choose where to sample so that a linear model's fit suffers as little as possible
-from aliasing. Given a set of basis functions, AliasingDesign finds the sampling
-density, sample points, or design matrix that minimizes either the aliasing or the
-risk from the Generalized Aliasing Decomposition (GAD).
+Which $n$ experiments (or expensive calculations) should you run to fit a linear model with $p$
+chosen columns? AliasingDesign picks the $n$ training inputs — the rows of the design matrix —
+that minimize the expected prediction risk projected by the **Generalized Aliasing Decomposition
+(GAD)**. The risk depends only on the design, not on the labels, so the design is chosen *before*
+anything is measured.
 
-Theory of Predictive Modeling class project (BYU). Status: early development.
+A Theory of Predictive Modeling (CS 580 / PHSCS 513R) class project at BYU, by Jack Hanni.
 
-## Install (development)
+## The idea
+
+**The GAD.** Split the true model into modeled ($\mathcal M$, the $p$ columns of the fit) and
+unmodeled ($\mathcal U$) features, evaluated at the training ($T$) and prediction ($P$) inputs:
+
+$$
+\begin{pmatrix} M_{TM} & M_{TU} \\ M_{PM} & M_{PU} \end{pmatrix}
+\begin{pmatrix} \theta_M \\ \theta_U \end{pmatrix} = \begin{pmatrix} y_T \\ y_P \end{pmatrix}.
+$$
+
+Least squares on the modeled block gives $\hat\theta_M = M_{TM}^+ y_T = B\theta_M + A\theta_U$ with
+$B = M_{TM}^+ M_{TM}$ and $A = M_{TM}^+ M_{TU}$. The prediction error is
+$y_P - \hat y_P = M_P E_\theta\,\theta$, with
+$E_\theta = \begin{pmatrix} I - B & -A \\ 0 & I \end{pmatrix}$:
+
+| Term | Meaning |
+|---|---|
+| $I - B$ | data insufficiency: modeled directions the rows cannot pin down |
+| $A$ | aliasing: unmodeled signal leaking into the fit |
+| $I$ | signal the model cannot represent |
+
+**The cost.** With a prior $\theta \sim N(0, \Sigma)$ and label noise $\sigma^2$, the expected
+prediction risk of a design is
+
+$$
+S = \frac{1}{n_P}\big\lVert M_P E_\theta \Sigma^{1/2}\big\rVert_F^2
+  + \frac{\sigma^2}{n_P}\big\lVert M_{PM} M_{TM}^+\big\rVert_F^2 ,
+$$
+
+the prior-averaged GAD error plus the classical I-optimality (prediction variance) term.
+
+**The method: four steps.**
+
+1. **First variation.** Relax the $n$ rows to a sampling density $\rho$ and minimize
+   $S[\rho] - \lambda(\int \rho - 1)$; optimal when $g(t) = \delta S/\delta\rho(t) = \lambda$ on the support of $\rho$.
+2. **Fisher–Rao flow.** Move weight from high $g$ to low $g$: $\dot w_t = -w_t\,(g_t - \sum_s w_s g_s)$
+   (gradient flow in the Fisher–Rao metric; `optimize_weights`).
+3. **Round to $n$ rows.** Quantiles of $\rho$ for a continuous input (`sample_points`); the
+   $n$ largest weights on a discrete candidate pool (`select_points`).
+4. **Exact refinement** of the finite-$n$ cost: a particle flow
+   $t_i \leftarrow t_i - h\,\partial S/\partial t_i$ for continuous inputs (`optimize_points`), or
+   exchange (swap rows) on a pool (`exchange`).
+
+Step 4 matters most when $n$ is close to $p$: there the relaxation (which acts as if every
+weighted candidate were measured) can be nearly blind to $n$. The derivations, with the reasoning
+behind every choice, are in [`docs/project_plan.md`](docs/project_plan.md).
+
+## Install
+
+Julia ≥ 1.10.
 
 ```julia
 using Pkg
-Pkg.develop(path = "path/to/AliasingDesign.jl")
+Pkg.add(url = "https://github.com/JackHanni/AliasingDesign.jl")
+# or, from a local clone:  Pkg.develop(path = "path/to/AliasingDesign.jl")
 ```
 
-## Run the tests
+## Example
 
-For a readable report (a tree of test groups, which stubs are still pending, and failures
-grouped by cause), run from the package folder:
-
-```
-julia run_tests.jl            # add --verbose for full stack traces
-```
-
-Or use the standard test runner:
+Fit 6 of 12 Legendre polynomials on $[-1, 1]$ from 8 measurements:
 
 ```julia
-using Pkg
-Pkg.activate("path/to/AliasingDesign.jl")
-Pkg.test()
+using AliasingDesign
+
+basis = legendre_basis(12)                  # the truth: 12 Legendre polynomials
+grid  = collect(range(-1, 1; length = 401)) # candidate and prediction inputs
+prob  = DesignProblem(basis; p = 6, prior = k -> 1 / k^2, predict = grid)
+
+n = 8
+c = WithNoise(Risk(), 1e-4 / n)             # the cost S, label noise σ² = 1e-4
+
+w  = optimize_weights(c, prob, grid, fill(1 / length(grid), length(grid)))  # steps 1–2
+t3 = sample_points(grid, w.weights, n; domain = (-1, 1))                     # step 3
+t4 = optimize_points(c, prob, t3; domain = (-1, 1))                          # step 4
+
+println("equally spaced: ", cost(c, prob, collect(range(-1, 1; length = n))))
+println("steps 1–3:      ", cost(c, prob, t3))
+println("steps 1–4:      ", t4.cost, "  at t = ", round.(t4.points; digits = 3))
 ```
 
-## Reference
+```
+equally spaced: 0.01078993191657351
+steps 1–3:      0.012157902679175455
+steps 1–4:      0.005333268141346418  at t = [-0.962, -0.774, -0.519, -0.184, 0.184, 0.519, 0.774, 0.962]
+```
 
-Transtrum, Hart, Jarvis, Whitehead, *Aliasing and Label-Independent Decomposition
-of Risk*, [arXiv:2408.08294](https://arxiv.org/abs/2408.08294).
+For a discrete pool (e.g. crystal structures), pass pool indices as points, round with
+`select_points`, and refine with `exchange(c, prob, pool, selected; fast = true)`;
+`greedy_select` gives a greedy baseline. Every exported function has a docstring
+(`?optimize_weights` in the REPL).
+
+## Repository layout
+
+```
+src/
+  AliasingDesign.jl   module and exports
+  problem.jl          DesignProblem: basis, modeled/unmodeled split, prior, prediction inputs
+  operators.jl        design matrices and the GAD operators (B, A, I − B, E_θ)
+  costs.jl            costs (Risk, Aliasing, WithNoise), first variation, Fisher–Rao flow (optimize_weights)
+  gradients.jl        exact finite-n cost gradients with respect to the points
+  design.jl           steps 3–4: sample_points, select_points, optimize_points, exchange
+  selection.jl        fast pool selection: low-rank swap updates, greedy_select, fast exchange
+  bases.jl            Legendre, monomial, Gaussian-bump, Fourier and equation-of-state bases
+test/                 unit tests (operators, costs, optimizers, bases)
+experiments/          experiment scripts (own environment, with Plots); see experiments/README.md
+  ce_budget.jl        cluster expansion: which n of 2,346 structures to compute, budget sweep
+  sloppy.jl           decaying exponentials: which n measurement times, n from 2 to 64
+  cluster_expansion*.jl, aspect_ratio.jl, fourier.jl, equation_of_state.jl, benchmark_*.jl
+  slurm/run.sh        Slurm batch script (BYU Research Computing)
+docs/
+  project_plan.md                    the plan: derivations, method, experiments, findings
+  calculus_of_variations_primer.md   background for the first variation
+  poster/                            the poster (Typst) and make_figures.jl for its figures
+```
+
+## Reproducing the poster
+
+```
+# decaying exponentials (a few minutes on a laptop)
+EXTRA_VAR=0.01 julia -t auto --project=experiments experiments/sloppy.jl
+
+# cluster expansion, p = 100 (about 50 min on 32 cores; on a Slurm cluster:)
+sbatch --time 04:00:00 --cpus-per-task 32 --mem 32G \
+       --export=ALL,P_LIST=100,EXCHANGE_SWEEPS=200 experiments/slurm/run.sh experiments/ce_budget.jl
+
+# the two figures, into docs/poster/figures/
+julia --project=experiments docs/poster/make_figures.jl
+```
+
+The cluster-expansion pool (JuCE's 2,346 FCC binary structures, `experiments/data/`) is private
+and not in this repository. Without it, `experiments/ce_pool.jl` builds a small demo pool (every
+distinct binary configuration on periodic rings of 1–10 sites), so the scripts run, but the
+cluster-expansion numbers below need the JuCE pool.
+
+## Results
+
+![Cluster expansion, p = 100](docs/poster/figures/ce_p100.png)
+
+**Cluster expansion, p = 100 clusters.** Left: design cost $S$ vs. the budget $n$. Right:
+held-out risk ÷ the median random set, for synthetic truths from the prior (solid) and from a
+wrong prior (dashed: every cluster variance 1). At $n = p$ the held-out risk is 926 for random
+sets (median), 4.9 for greedy, 6.6 for steps 1–3 and **2.4 for steps 1–4**: about 400× lower
+than random and 2× lower than greedy. Random sets need 1.4–2.4× as many structures to match.
+
+![Decaying exponentials, p = 8](docs/poster/figures/sloppy_p8.png)
+
+**Decaying exponentials, 8 modeled rates (0.1–10), 25 unmodeled.** Random and fixed grids of
+measurement times spike at $n = p$ (risk ~$10^{10}$ for random times, 29 for steps 1–3);
+steps 1–4 has no spike (~$10^{-6}$), and stays best when the unmodeled variance is 10× the assumed.
+
+## Tests
+
+```
+julia run_tests.jl            # readable report; add --verbose for full stack traces
+```
+
+or `Pkg.test()` from the package environment. CI runs the tests on every push to `main`.
+
+## References
+
+- M. K. Transtrum, G. L. W. Hart, T. J. Jarvis, J. P. Whitehead, *Generalized aliasing explains
+  double descent and informs model design*, Phys. Rev. Research **7**, 043268 (2025),
+  [doi:10.1103/qy5r-p5b7](https://doi.org/10.1103/qy5r-p5b7).
+- G. E. P. Box, N. R. Draper, *A basis for the selection of a response surface design*, JASA (1959).
+- F. Pukelsheim, *Optimal Design of Experiments*, SIAM.
+- S. Amari, *Information Geometry and Its Applications*, Springer.
+
+## License
+
+See [LICENSE](LICENSE).

@@ -118,6 +118,106 @@
   harrow(xs.at(3), xs.at(7), axis-y - 0.6in, red)
 })
 
+// The four fundamental subspaces of M_TM and where the GAD terms live (Strang-style picture).
+#let orange = rgb("#C8641E")
+#let arrow(p1, p2, color, w: 3.5pt) = {
+  let (x1, y1) = p1
+  let (x2, y2) = p2
+  let dx = (x2 - x1) / 1in
+  let dy = (y2 - y1) / 1in
+  let len = calc.sqrt(dx * dx + dy * dy)
+  let (ux, uy) = (dx / len, dy / len)
+  let hl = 0.22
+  let hw = 0.11
+  let bx = x2 - ux * hl * 1in
+  let by = y2 - uy * hl * 1in
+  place(top + left, line(start: (x1, y1), end: (bx, by), stroke: w + color))
+  place(top + left, polygon(fill: color, (x2, y2),
+    (bx - uy * hw * 1in, by + ux * hw * 1in), (bx + uy * hw * 1in, by - ux * hw * 1in)))
+}
+// Oblique projection of 3D points (floats) to the page: x right, z up, depth y up and to the right.
+#let p3(o, sc, v) = (o.at(0) + (v.at(0) + 0.5 * v.at(1)) * sc, o.at(1) - (v.at(2) + 0.45 * v.at(1)) * sc)
+#let vadd(..vs) = range(3).map(i => vs.pos().map(v => v.at(i)).sum())
+#let vsc(v, k) = v.map(x => x * k)
+#let seg(p1, p2, st) = place(top + left, line(start: p1, end: p2, stroke: st))
+#let lbl(pt, dx, dy, body, fill: navy, size: 27pt) = place(top + left, dx: pt.at(0) + dx, dy: pt.at(1) + dy,
+  text(font: head-font, size: size, fill: fill, body))
+#let lblr(pt, dx, dy, w, body, fill: navy, size: 27pt) = place(top + left, dx: pt.at(0) + dx - w,
+  dy: pt.at(1) + dy, box(width: w, align(right, text(font: head-font, size: size, fill: fill, body))))
+// One 3D sketch: a plane through the origin (spanned by pa, pb) and the line through the origin
+// perpendicular to it (unit normal nn). `front` draws the vectors on top.
+#let space3d(o, sc, plane-col, line-col, front, pa: (1.0, 0.0, 0.15), pb: (0.0, 1.0, -0.1)) = {
+  // unit normal: pa × pb, normalized
+  let cr = (pa.at(1) * pb.at(2) - pa.at(2) * pb.at(1), pa.at(2) * pb.at(0) - pa.at(0) * pb.at(2),
+            pa.at(0) * pb.at(1) - pa.at(1) * pb.at(0))
+  let nn = vsc(cr, 1 / calc.sqrt(cr.map(x => x * x).sum()))
+  let P(v) = p3(o, sc, v)
+  // faint axes
+  for e in ((1.9, 0, 0), (0, 1.9, 0), (0, 0, 1.9)) {
+    seg(P((0, 0, 0)), P(e), 1.2pt + luma(165))
+  }
+  // perpendicular line: the part behind (below) the plane first, dashed
+  seg(P((0, 0, 0)), P(vsc(nn, -0.9)), (paint: line-col, thickness: 3pt, dash: "dashed"))
+  // the plane
+  let c = ((1.2, 1.1), (1.2, -1.1), (-1.2, -1.1), (-1.2, 1.1)).map(((i, j)) => P(vadd(vsc(pa, i), vsc(pb, j))))
+  place(top + left, polygon(fill: plane-col.transparentize(72%), stroke: 2pt + plane-col, ..c))
+  // the part of the line above the plane
+  seg(P((0, 0, 0)), P(vsc(nn, 1.65)), 3pt + line-col)
+  front(P, pa, pb, nn)
+}
+#let subspaces = box(width: 13.9in, height: 4.6in, {
+  set text(font: head-font, size: 27pt)
+  let sc = 1.3in
+  let ol = (3.25in, 3.05in)
+  let orr = (10.65in, 3.05in)
+  place(top + left, dx: 0in, dy: 0in, text(weight: "bold", size: 29pt)[parameters $theta_"M" in RR^p$])
+  place(top + right, dx: 0in, dy: 0in, text(weight: "bold", size: 29pt)[data $y_"T" in RR^n$])
+  // ---- parameter space: row space (plane) and null space (perpendicular line)
+  space3d(ol, sc, green, orange, (P, pa, pb, nn) => {
+    let o3 = (0, 0, 0)
+    let pin = vadd(vsc(pa, 0.95), vsc(pb, 0.7))          // B θ_M, in the row space
+    let perp = vsc(nn, 1.1)                                // (I − B) θ_M, along the null space
+    let th = vadd(pin, perp)                               // θ_M
+    let al = vadd(vsc(pa, -1.05), vsc(pb, 0.1))            // A θ_U, aliasing lands in the row space
+    seg(P(th), P(pin), (paint: navy.transparentize(30%), thickness: 2pt, dash: "dashed"))
+    // right-angle mark where the drop line meets the plane
+    let u = vsc(pin, -0.13 / calc.sqrt(pin.map(x => x * x).sum()))
+    let w = vsc(nn, 0.13)
+    place(top + left, polygon(stroke: 1.5pt + navy, fill: none,
+      P(pin), P(vadd(pin, u)), P(vadd(pin, u, w)), P(vadd(pin, w))))
+    arrow(P(o3), P(pin), green)
+    arrow(P(o3), P(perp), orange)
+    arrow(P(o3), P(th), navy)
+    arrow(P(o3), P(al), red)
+    lbl(P(th), 0.1in, -0.45in)[$theta_"M"$]
+    lbl(P(pin), 0.22in, -0.62in, fill: green)[$B theta_"M"$]
+    lbl(P(perp), -1.95in, -0.35in, fill: orange)[$(I - B) theta_"M"$]
+    lbl(P(al), -0.95in, -0.62in, fill: red)[aliasing $A theta_"U"$]
+    lbl(P(vadd(vsc(pa, -1.2), vsc(pb, -1.1))), -0.2in, 0.1in, fill: green, size: 27pt)[$op("row")(M_"TM")$]
+    lblr(P(vsc(nn, 1.65)), -0.15in, -0.2in, 2.6in, fill: orange, size: 27pt)[$op("null")(M_"TM")$]
+  })
+  // ---- data space: column space (plane) and left null space (perpendicular line)
+  space3d(orr, sc, navy, luma(110), pa: (1.0, 0.0, 0.5), pb: (-0.2, 1.0, 0.05), (P, pa, pb, nn) => {
+    let o3 = (0, 0, 0)
+    let inp = vadd(vsc(pa, -0.9), vsc(pb, -0.75))           // part of M_TU θ_U the fit can see
+    let res = vsc(nn, 0.95)                                 // residual, left null space
+    let y = vadd(inp, res)                                  // M_TU θ_U
+    seg(P(y), P(inp), (paint: red.transparentize(30%), thickness: 2pt, dash: "dashed"))
+    arrow(P(o3), P(inp), red)
+    arrow(P(o3), P(res), luma(110))
+    arrow(P(o3), P(y), red.darken(20%))
+    lbl(P(y), 0.05in, -0.7in, fill: red.darken(20%))[$M_"TU" theta_"U"$]
+    lbl(P(res), 0.3in, -0.2in, fill: luma(90))[residual]
+    lbl(P(vadd(vsc(pa, 1.2), vsc(pb, -1.1))), 0.45in, -0.55in, fill: navy, size: 27pt)[$op("col")(M_"TM")$]
+    lblr(P(vsc(nn, 1.65)), -0.15in, -0.2in, 2.8in, fill: luma(90), size: 27pt)[$op("null")(M_"TM"^top)$]
+  })
+  // ---- maps between the spaces
+  arrow((5.75in, 2.45in), (8.2in, 2.45in), navy)
+  place(top + left, dx: 5.75in, dy: 1.92in, box(width: 2.45in, align(center)[$M_"TM"$]))
+  arrow((8.2in, 3.55in), (5.75in, 3.55in), red)
+  place(top + left, dx: 5.75in, dy: 3.68in, box(width: 2.45in, align(center, text(fill: red)[$M_"TM"^+$])))
+})
+
 // A column card: rounded, 2 pt navy border at 58% opacity, pale gradient (lighter at the top).
 #let card(body) = block(
   width: 14.85in, height: 29.24in, radius: 0.49in, clip: true,
@@ -165,31 +265,29 @@
     the budget is *$n$ rows*.
     #v(0.1in)
     #align(center)[#text(size: 46pt, weight: "bold")[Which $n$ rows should we compute?]]
-    #v(0.1in)
-    We choose them to minimize the prediction risk projected by the GAD.
   ],
 
   section[Background: aliasing (GAD)][
-    Unmodeled features are explicit columns, not noise:
     $ mat(M_"TM", M_"TU"; M_"PM", M_"PU") vec(theta_"M", theta_"U") = vec(y_"T", y_"P") $
-    Fitting the modeled block to the training rows,
+    Fit only the modeled block:
     $ hat(theta)_"M" = M_"TM"^+ y_"T" = B theta_"M" + A theta_"U" $
-    and the prediction error is
-    $ y_"P" - hat(y)_"P" = mat(M_"PM", M_"PU") mat(I - B, -A; 0, I) vec(theta_"M", theta_"U") $
     #table(
       columns: (auto, 1fr), align: left,
-      [$I - B$], [data insufficiency],
-      [$A$], [*aliasing*: unmodeled signal in the fit],
+      [#text(fill: orange)[$I - B$]], [data insufficiency],
+      [#text(fill: red)[$A$]], [*aliasing*: unmodeled signal in the fit],
       [$I$], [signal the model cannot represent],
     )
     All three depend on the design only, not on the labels.
+    #v(0.15in)
+    #subspaces
   ],
 
   section[The cost][
-    Prior $theta tilde.op N(0, Sigma)$ on the coefficients (how large each effect is expected to
-    be, before measuring); noise $sigma^2$ on the labels (the measured outputs):
+    Prior $theta tilde.op N(0, Sigma)$ on the coefficients (expected size of each effect);
+    noise $sigma^2$ on the measured labels:
     $ S = 1/n_"P" norm(M_"P" E_theta Sigma^(1\/2))_F^2 + sigma^2/n_"P" norm(M_"PM" M_"TM"^+)_F^2 $
-    - *First term:* error from $I - B$ and $A$, averaged over potential coefficients.
+    - *First term:* error from $I - B$ and $A$ (together in $E_theta$), averaged over potential
+      coefficients.
     - *Second term:* label noise passed through the fit (classical #box[I-optimality]).
   ],
 
@@ -198,7 +296,7 @@
       {
         set text(size: 26pt)
         enum(
-          [M. K. Transtrum, G. L. W. Hart, T. J. Jarvis, J. P. Whitehead, _Aliasing and label-independent decomposition of risk_, arXiv:2408.08294.],
+          [M. K. Transtrum, G. L. W. Hart, T. J. Jarvis, J. P. Whitehead, _Generalized aliasing explains double descent and informs model design_, Phys. Rev. Research 7, 043268 (2025), doi:10.1103/qy5r-p5b7.],
           [G. E. P. Box, N. R. Draper, _A basis for the selection of a response surface design_, JASA (1959).],
           [F. Pukelsheim, _Optimal Design of Experiments_, SIAM.],
           [S. Amari, _Information Geometry and Its Applications_, Springer.],
@@ -250,38 +348,35 @@
     )
   ],
 
-  section[Exponentials: when to measure?][
-    #figure(image("figures/sloppy_p8.png", width: 92%),
-      caption: [Left: $S$. Right: risk ÷ random; dashed: unmodeled variance 10× the assumed. (With truths from the prior, measured risk matches $S$.)])
-    At $n = p = 8$: risk $9 times 10^10$ for random times (median; band 10–90%), 29 for steps 1–3,
-    *$10^(-6)$ for steps 1–4*. Random times spike at $n = p$; steps 1–4 has no spike.
+  section[Exponentials: no spike at _n_ = _p_][
+    #figure(image("figures/sloppy_p8.png", width: 100%),
+      caption: [Left: $S$. Right: risk ÷ random; dashed: unmodeled variance 10× assumed.])
+    At $n = p = 8$: random $10^10$, steps 1–3 29, *steps 1–4 $10^(-6)$*.
   ],
 )
 
 #let col3 = (
-  section[Cluster expansion: which structures?][
+  align(center, text(size: 44pt, weight: "bold")[At $n = p$: 400× lower risk than random, 2× lower than greedy.]),
+
+  section[Cluster expansion: best near _n_ = _p_][
     #figure(image("figures/ce_p100.png", width: 100%),
       caption: [Left: $S$. Right: risk ÷ random; dashed: every cluster variance 1.])
-    - At $n = p$: risk 926 for random sets (median), 4.9 for greedy, 6.6 for steps 1–3,
-      *2.4 for steps 1–4*.
-    - Random sets need *1.4–2.4×* as many structures to match #box[steps 1–4] ($n = p$ to $1.5 p$);
-      from $n = 2 p$, not even $4 p$ random structures do.
-    - *Fewer clusters determined, lower risk.* At $n = p$, #box[steps 1–4] pins down 65 of 100
-      clusters (greedy: 99) at half greedy's risk: leaving small-prior clusters unfit ($I - B$)
-      is cheaper.
+    - At $n = p$: random 926, greedy 4.9, steps 1–3 6.6, #box[*steps 1–4 2.4*].
+    - Random needs *1.4–2.4×* the structures to match #box[steps 1–4] (#box[$n = p$ to $1.5 p$]);
+      beyond $2 p$, never within $4 p$.
+    - *Fewer clusters determined, lower risk:* at $n = p$, #box[steps 1–4] pins down 65 of 100
+      clusters (greedy 99) at half greedy's risk; small-prior clusters are cheap to leave unfit.
   ],
 
-  section[Why step 4][
-    Steps 1–2 pretend we can measure a fraction of every candidate. With little noise the best
-    pretend design is a little of everything: on the cluster-expansion pool, an equal share of all
-    2,346 structures. No $n$ real structures can match it, so rounding to the $n$ largest weights
-    picks almost arbitrarily. Step 4 works with the $n$ real rows.
+  section[The relaxation can't see _n_; step 4 can][
+    Steps 1–2 pretend we can measure a little of every candidate. With little noise the best
+    pretend design is a little of everything, which no $n$ real rows can match. Step 4 works with
+    the $n$ real rows.
   ],
 
   section[Conclusions][
     - The choice of rows matters most when $n$ is close to $p$.
     - Rounding the relaxation loses most when $n$ is small; step 4 recovers it.
-    - Cluster expansion at $n = p$: steps 1–4 has about 400× lower risk than random, 2× lower than greedy.
   ],
 
   section[Future work][

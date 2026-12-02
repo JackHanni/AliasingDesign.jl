@@ -11,4 +11,5 @@ include("helpers.jl")
     include("test_operators.jl")
     include("test_costs.jl")
     include("test_optimize.jl")
+    include("test_api.jl")
 end

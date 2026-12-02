@@ -1,8 +1,9 @@
 """
-    DesignProblem(basis; p, prior = ones(length(basis)), predict = nothing)
+    DesignProblem(basis; nmodeled, prior = ones(length(basis)), predict = nothing)
 
 A sampling-design problem. `basis` is the full list of basis functions of the true
-model; the first `p` are modeled (kept in the fit) and the rest are unmodeled.
+model; the first `nmodeled` are modeled (the columns kept in the fit, called p in the docs) and
+the rest are unmodeled. `p = …` is accepted as an alias for `nmodeled = …`.
 
 - `prior`: prior variance of each coefficient θₖ, as a vector or as a function of the
   basis index `k` (1-based). Its unmodeled block is Σ_𝒰.
@@ -33,7 +34,11 @@ struct DesignProblem{F,P}
     M_P::Union{Nothing,Matrix{Float64}}
 end
 
-function DesignProblem(basis; p, prior = ones(length(basis)), predict = nothing)
+function DesignProblem(basis; nmodeled = nothing, p = nothing, prior = ones(length(basis)),
+                       predict = nothing)
+    (nmodeled === nothing) == (p === nothing) &&
+        throw(ArgumentError("give the number of modeled basis functions as `nmodeled` (or its alias `p`), exactly once"))
+    p = something(nmodeled, p)
     nbasis = length(basis)
     1 <= p <= nbasis || throw(ArgumentError("p = $p must be between 1 and length(basis) = $nbasis"))
     σ² = prior isa Function ? [float(prior(k)) for k in 1:nbasis] : collect(Float64, prior)

@@ -55,6 +55,9 @@ the prior-averaged GAD error plus the classical I-optimality (prediction varianc
    $t_i \leftarrow t_i - h \partial S/\partial t_i$ for continuous inputs (`optimize_points`), or
    exchange (swap rows) on a pool (`exchange`).
 
+`optimal_design(prob, n)` runs all four steps in one call; `expected_risk(prob, points)` scores any
+design with the same cost.
+
 Step 4 matters most when $n$ is close to $p$: there the relaxation (which acts as if every
 weighted candidate were measured) can be nearly blind to $n$. The derivations, with the reasoning
 behind every choice, are in [`docs/project_plan.md`](docs/project_plan.md).
@@ -71,37 +74,32 @@ Pkg.add(url = "https://github.com/JackHanni/AliasingDesign.jl")
 
 ## Example
 
-Fit 6 of 12 Legendre polynomials on $[-1, 1]$ from 8 measurements:
+Fit 6 of 12 Legendre polynomials on $[-1, 1]$ from 8 measurements with label noise
+$\sigma = 0.01$:
 
 ```julia
 using AliasingDesign
 
-basis = legendre_basis(12)                  # the truth: 12 Legendre polynomials
-grid  = collect(range(-1, 1; length = 401)) # candidate and prediction inputs
-prob  = DesignProblem(basis; p = 6, prior = k -> 1 / k^2, predict = grid)
+prob = DesignProblem(legendre_basis(12); nmodeled = 6, prior = k -> 1 / k^2,
+                     predict = range(-1, 1; length = 401))   # truth: 12 Legendre polynomials
+d = optimal_design(prob, 8; noise = 0.01)                  # steps 1–4
 
-n = 8
-c = WithNoise(Risk(), 1e-4 / n)             # the cost S, label noise σ² = 1e-4
-
-w  = optimize_weights(c, prob, grid, fill(1 / length(grid), length(grid)))  # steps 1–2
-t3 = sample_points(grid, w.weights, n; domain = (-1, 1))                     # step 3
-t4 = optimize_points(c, prob, t3; domain = (-1, 1))                          # step 4
-
-println("equally spaced: ", cost(c, prob, collect(range(-1, 1; length = n))))
-println("steps 1–3:      ", cost(c, prob, t3))
-println("steps 1–4:      ", t4.cost, "  at t = ", round.(t4.points; digits = 3))
+println("equally spaced: ", expected_risk(prob, range(-1, 1; length = 8); noise = 0.01))
+println("steps 1–3:      ", d.start_cost)
+println("steps 1–4:      ", d.cost, "  at t = ", round.(d.points; digits = 3))
 ```
 
 ```
 equally spaced: 0.01078993191657351
-steps 1–3:      0.012157902679175455
+steps 1–3:      0.01215790265318013
 steps 1–4:      0.005333268141346418  at t = [-0.962, -0.774, -0.519, -0.184, 0.184, 0.519, 0.774, 0.962]
 ```
 
-For a discrete pool (e.g. crystal structures), pass pool indices as points, round with
-`select_points`, and refine with `exchange(c, prob, pool, selected; fast = true)`;
-`greedy_select` gives a greedy baseline. Every exported function has a docstring
-(`?optimize_weights` in the REPL).
+For a discrete pool of candidates (e.g. crystal structures), pass them and set `discrete = true`:
+`optimal_design(prob, n; candidates = pool, discrete = true)`. The individual steps
+(`optimize_weights`, `sample_points` / `select_points`, `optimize_points` / `exchange`) and the
+greedy baseline `greedy_select` are exported for finer control; every exported function has a
+docstring (`?optimal_design` in the REPL).
 
 ## Repository layout
 
@@ -115,7 +113,8 @@ src/
   design.jl           steps 3–4: sample_points, select_points, optimize_points, exchange
   selection.jl        fast pool selection: low-rank swap updates, greedy_select, fast exchange
   bases.jl            Legendre, monomial, Gaussian-bump, Fourier and equation-of-state bases
-test/                 unit tests (operators, costs, optimizers, bases)
+  api.jl              one-call entry points: optimal_design, expected_risk
+test/                 unit tests (operators, costs, optimizers, bases, one-call API)
 experiments/          experiment scripts (own environment, with Plots); see experiments/README.md
   ce_budget.jl        cluster expansion: which n of 2,346 structures to compute, budget sweep
   sloppy.jl           decaying exponentials: which n measurement times, n from 2 to 64

@@ -159,8 +159,8 @@ than random and 2× lower than greedy. Random sets need 1.4–2.4× as many stru
 ![Decaying exponentials, p = 8](docs/poster/figures/sloppy_p8.png)
 
 **Decaying exponentials, 8 modeled rates (0.1–10), 25 unmodeled.** Random and fixed grids of
-measurement times spike at $n = p$ (risk ~$10^{10}$ for random times, 29 for steps 1–3);
-steps 1–4 has no spike (~$10^{-6}$), and stays best when the unmodeled variance is 10× the assumed.
+measurement times spike at $n = p$ (risk about $10^{10}$ for random times, 29 for steps 1–3);
+steps 1–4 has no spike (about $10^{-6}$), and stays best when the unmodeled variance is 10× the assumed.
 
 ## Tests
 

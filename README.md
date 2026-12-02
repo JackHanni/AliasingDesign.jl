@@ -51,7 +51,7 @@ the prior-averaged GAD error plus the classical I-optimality (prediction varianc
    (gradient flow in the Fisher–Rao metric; `optimize_weights`).
 3. **Round to $n$ rows.** Quantiles of $\rho$ for a continuous input (`sample_points`); the
    $n$ largest weights on a discrete candidate pool (`select_points`).
-4. **Exact refinement** of the finite-$n$ cost: a particle flow
+4. **Exact refinement** of the finite - $n$ cost: a particle flow
    $t_i \leftarrow t_i - h \partial S/\partial t_i$ for continuous inputs (`optimize_points`), or
    exchange (swap rows) on a pool (`exchange`).
 

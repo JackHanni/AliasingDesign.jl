@@ -13,15 +13,19 @@ A Theory of Predictive Modeling (CS 580 / PHSCS 513R) class project at BYU, by J
 **The GAD.** Split the true model into modeled ($\mathcal M$, the $p$ columns of the fit) and
 unmodeled ($\mathcal U$) features, evaluated at the training ($T$) and prediction ($P$) inputs:
 
-$$
+```math
 \begin{pmatrix} M_{TM} & M_{TU} \\ M_{PM} & M_{PU} \end{pmatrix}
 \begin{pmatrix} \theta_M \\ \theta_U \end{pmatrix} = \begin{pmatrix} y_T \\ y_P \end{pmatrix}.
-$$
+```
 
 Least squares on the modeled block gives $\hat\theta_M = M_{TM}^+ y_T = B\theta_M + A\theta_U$ with
 $B = M_{TM}^+ M_{TM}$ and $A = M_{TM}^+ M_{TU}$. The prediction error is
-$y_P - \hat y_P = M_P E_\theta\,\theta$, with
-$E_\theta = \begin{pmatrix} I - B & -A \\ 0 & I \end{pmatrix}$:
+$y_P - \hat y_P = M_P E_\theta \theta$, with
+
+```math
+E_\theta = \begin{pmatrix} I - B & -A \\ 0 & I \end{pmatrix}
+```
+
 
 | Term | Meaning |
 |---|---|
@@ -32,10 +36,10 @@ $E_\theta = \begin{pmatrix} I - B & -A \\ 0 & I \end{pmatrix}$:
 **The cost.** With a prior $\theta \sim N(0, \Sigma)$ and label noise $\sigma^2$, the expected
 prediction risk of a design is
 
-$$
+```math
 S = \frac{1}{n_P}\big\lVert M_P E_\theta \Sigma^{1/2}\big\rVert_F^2
   + \frac{\sigma^2}{n_P}\big\lVert M_{PM} M_{TM}^+\big\rVert_F^2 ,
-$$
+```
 
 the prior-averaged GAD error plus the classical I-optimality (prediction variance) term.
 
@@ -43,12 +47,12 @@ the prior-averaged GAD error plus the classical I-optimality (prediction varianc
 
 1. **First variation.** Relax the $n$ rows to a sampling density $\rho$ and minimize
    $S[\rho] - \lambda(\int \rho - 1)$; optimal when $g(t) = \delta S/\delta\rho(t) = \lambda$ on the support of $\rho$.
-2. **Fisher–Rao flow.** Move weight from high $g$ to low $g$: $\dot w_t = -w_t\,(g_t - \sum_s w_s g_s)$
+2. **Fisher–Rao flow.** Move weight from high $g$ to low $g$: $\dot w_t = -w_t (g_t - \sum_s w_s g_s)$
    (gradient flow in the Fisher–Rao metric; `optimize_weights`).
 3. **Round to $n$ rows.** Quantiles of $\rho$ for a continuous input (`sample_points`); the
    $n$ largest weights on a discrete candidate pool (`select_points`).
 4. **Exact refinement** of the finite-$n$ cost: a particle flow
-   $t_i \leftarrow t_i - h\,\partial S/\partial t_i$ for continuous inputs (`optimize_points`), or
+   $t_i \leftarrow t_i - h \partial S/\partial t_i$ for continuous inputs (`optimize_points`), or
    exchange (swap rows) on a pool (`exchange`).
 
 Step 4 matters most when $n$ is close to $p$: there the relaxation (which acts as if every

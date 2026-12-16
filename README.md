@@ -101,6 +101,29 @@ For a discrete pool of candidates (e.g. crystal structures), pass them and set `
 greedy baseline `greedy_select` are exported for finer control; every exported function has a
 docstring (`?optimal_design` in the REPL).
 
+### Multi-start
+
+Step 4 is a local search, so it can stall where step 3 starts it. For example, when the relaxed
+optimum is uniform (a Fourier basis), step 4 can stay at equal spacing. With `nstarts`, steps 3–4
+run from several starts and the design with the lowest exact cost is kept (still label-free):
+
+```julia
+d = optimal_design(prob, 8; noise = 0.01, nstarts = 8)
+d.cost, d.labels[d.winner]       # best cost, and which start produced it
+```
+
+Continuous starts: the relaxation's quantiles and top weights, equal spacing, and jittered,
+stratified and uniform random points. Discrete starts: the relaxation's rounding, natural order,
+greedy, quantile rounding and random subsets. `seed` fixes the random starts;
+`perturb_restarts = k` adds `k` perturb-and-refine attempts on the winner. `nstarts = 1` (the
+default) is the single relaxation start. Per-start results are in `d.labels`, `d.start_costs` and
+`d.costs`.
+
+On the example above, `nstarts = 8` lowers the cost from 0.005333 to 0.005312. In tests with 8
+starts the cost was never worse than one start: 0.45 of it on a Fourier problem (n = 7) and 0.56
+on a synthetic cluster-expansion pool (n = 2p), at 1.2–70× the run time. Use `nstarts ≈ 8` when
+n is near p (within about 2p) and for discrete pools.
+
 ## Repository layout
 
 ```

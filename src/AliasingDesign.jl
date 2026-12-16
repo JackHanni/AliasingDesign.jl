@@ -1,6 +1,7 @@
 module AliasingDesign
 
 using LinearAlgebra
+import Random
 import ForwardDiff
 using TSVD: tsvd
 

@@ -124,6 +124,20 @@ starts the cost was never worse than one start: 0.45 of it on a Fourier problem 
 on a synthetic cluster-expansion pool (n = 2p), at 1.2–70× the run time. Use `nstarts ≈ 8` when
 n is near p (within about 2p) and for discrete pools.
 
+For a discrete pool near or above `n = p` at low noise, `relaxation = :scr2` replaces the
+relaxation of steps 1–2 by SCR2 (`scr2_weights`). It reads the weights as inclusion probabilities
+`π = n w` and adds a self-consistent finite-`n` sampling correction, so at zero noise uniform
+weights no longer tie. At a vertex it equals the exact cost. Its weights give two starts, top-`n`
+and pivoted-QR rounding, and exchange runs from each. At exactly `n = p` the roundings can be
+near singular, so add `nstarts = 2` (natural order) there. On random-feature pools (p = 15,
+n = p to 2p, zero noise) it lowered the cost in 10 of 12 cases, by up to 8 %. On a 1D Legendre
+grid pool it can be worse (7 % at n = 7, p = 5), so compare it with the default start
+(`expected_risk`).
+
+```julia
+d = optimal_design(prob, n; candidates = pool, discrete = true, relaxation = :scr2, nstarts = 2)
+```
+
 ## Repository layout
 
 ```
@@ -132,6 +146,7 @@ src/
   problem.jl          DesignProblem: basis, modeled/unmodeled split, prior, prediction inputs
   operators.jl        design matrices and the GAD operators (B, A, I − B, E_θ)
   costs.jl            costs (Risk, Aliasing, WithNoise), first variation, Fisher–Rao flow (optimize_weights)
+  scr2.jl             SCR2 relaxation for pools (scr2_cost, scr2_weights)
   gradients.jl        exact finite-n cost gradients with respect to the points
   design.jl           steps 3–4: sample_points, select_points, optimize_points, exchange
   selection.jl        fast pool selection: low-rank swap updates, greedy_select, fast exchange

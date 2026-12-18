@@ -38,4 +38,26 @@
         @test d.cost <= d.start_cost + 1e-12
         @test d.cost ≈ expected_risk(prob, d.points; noise = 0.01)
     end
+
+    @testset "multi-start (nstarts)" begin
+        n = 7
+        pool = collect(range(-1, 1; length = 31))
+        @test_throws ArgumentError optimal_design(prob, n; nstarts = 0)
+        for (kw, label) in (((;), "continuous"), ((; candidates = pool, discrete = true), "discrete"))
+            d0 = optimal_design(prob, n; noise = 0.01, kw...)
+            d1 = optimal_design(prob, n; noise = 0.01, nstarts = 1, kw...)
+            d6 = optimal_design(prob, n; noise = 0.01, nstarts = 6, kw...)
+            d6b = optimal_design(prob, n; noise = 0.01, nstarts = 6, kw...)
+            dk = optimal_design(prob, n; noise = 0.01, nstarts = 6, perturb_restarts = 2, kw...)
+            @test d1.points == d0.points                      # default is the single relaxation start
+            @test length(d6.costs) == 6 == length(d6.labels)
+            @test d6.cost <= d1.cost + 1e-12                  # more starts never cost more
+            @test d6.cost ≈ minimum(d6.costs)
+            @test d6.cost ≈ expected_risk(prob, d6.points; noise = 0.01)
+            @test d6.points == d6b.points                     # reproducible for a fixed seed
+            @test dk.cost <= d6.cost + 1e-12                  # kicks only accept improvements
+            @test length(d6.points) == n
+            label == "discrete" && @test allunique(d6.points) && all(in(pool), d6.points)
+        end
+    end
 end

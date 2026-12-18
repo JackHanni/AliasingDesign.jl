@@ -43,13 +43,14 @@
         n = 7
         pool = collect(range(-1, 1; length = 31))
         @test_throws ArgumentError optimal_design(prob, n; nstarts = 0)
-        for (kw, label) in (((;), "continuous"), ((; candidates = pool, discrete = true), "discrete"))
+        for (kw, label) in (((;), "continuous"), ((; candidates = pool, discrete = true, relaxation = :fisher_rao), "discrete"))
             d0 = optimal_design(prob, n; noise = 0.01, kw...)
             d1 = optimal_design(prob, n; noise = 0.01, nstarts = 1, kw...)
             d6 = optimal_design(prob, n; noise = 0.01, nstarts = 6, kw...)
             d6b = optimal_design(prob, n; noise = 0.01, nstarts = 6, kw...)
             dk = optimal_design(prob, n; noise = 0.01, nstarts = 6, perturb_restarts = 2, kw...)
-            @test d1.points == d0.points                      # default is the single relaxation start
+            dd = optimal_design(prob, n; noise = 0.01, nstarts = label == "discrete" ? 2 : 1, kw...)
+            @test dd.points == d0.points                      # default: 1 start (continuous), 2 (pool)
             @test length(d6.costs) == 6 == length(d6.labels)
             @test d6.cost <= d1.cost + 1e-12                  # more starts never cost more
             @test d6.cost ≈ minimum(d6.costs)
@@ -88,8 +89,8 @@
         @test sum(rw.weights) ≈ 1 && all(<=(1 / n + 1e-12), rw.weights)
         @test rw.cost <= scr2_cost(Risk(), prob, pool, AliasingDesign.project_capped(fill(1 / N, N), 1 / n), n).cost
         for m in (5, 6, 7)                                     # n = p and just above, zero noise
-            d0 = optimal_design(prob, m; candidates = pool, discrete = true)
-            d2 = optimal_design(prob, m; candidates = pool, discrete = true, relaxation = :scr2)
+            d0 = optimal_design(prob, m; candidates = pool, discrete = true, relaxation = :fisher_rao)
+            d2 = optimal_design(prob, m; candidates = pool, discrete = true, relaxation = :scr2, nstarts = 1)
             @test d2.labels == ["scr2", "scr2-qr"]
             @test length(d2.points) == m && allunique(d2.points) && all(in(pool), d2.points)
             @test d2.cost ≈ expected_risk(prob, d2.points)
@@ -101,11 +102,15 @@
         rf = DesignProblem([let j = j; t -> F[t, j] end for j in 1:40]; p = 15,
                            prior = k -> 1 / k^2, predict = collect(1:120))
         for m in (15, 20)
-            d0 = optimal_design(rf, m; candidates = 1:120, discrete = true)
+            d0 = optimal_design(rf, m; candidates = 1:120, discrete = true, relaxation = :fisher_rao)
             d2 = optimal_design(rf, m; candidates = 1:120, discrete = true, relaxation = :scr2)
             @test d2.cost ≈ expected_risk(rf, d2.points)
             @test d2.cost < d0.cost
         end
+        da = optimal_design(prob, 5; candidates = pool, discrete = true)              # default :auto
+        @test da.labels == ["scr2", "scr2-qr", "natural"]            # pools: SCR2 + natural by default
+        @test optimal_design(prob, 5; candidates = pool, discrete = true, cost = :aliasing).labels ==
+              ["relaxation", "natural"]                                          # :auto falls back for :aliasing
         d3 = optimal_design(prob, 5; candidates = pool, discrete = true, relaxation = :scr2, nstarts = 3)
         @test d3.labels == ["scr2", "scr2-qr", "natural", "greedy"]
     end

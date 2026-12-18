@@ -11,8 +11,8 @@ end
 
 """
     optimal_design(prob, n; noise = 0.0, candidates = prob.predict, discrete = false,
-                   domain = extrema(candidates), cost = :risk, nstarts = 1, seed = 1,
-                   perturb_restarts = 0, relaxation = :fisher_rao, weights_kwargs = (;),
+                   domain = extrema(candidates), cost = :risk, nstarts = discrete ? 2 : 1, seed = 1,
+                   perturb_restarts = 0, relaxation = :auto, weights_kwargs = (;),
                    refine_kwargs = (;))
         -> (; points, cost, start, start_cost, weights, labels, start_costs, costs, winner, kicks)
 
@@ -33,7 +33,8 @@ Arguments:
   continuous input, a sorted grid (steps 1–3 run on it, step 4 then moves the points freely
   within `domain`). For a pool (`discrete = true`), any vector of inputs, e.g. structure indices.
 - `cost`: `:risk` (expected prediction risk, needs `predict` in `prob`) or `:aliasing`.
-- `relaxation`: `:fisher_rao` (steps 1–2 as above) or `:scr2` (pools only, `cost = :risk`): the
+- `relaxation`: `:auto` (default: `:scr2` for a pool with `cost = :risk`, else `:fisher_rao`),
+  `:fisher_rao` (steps 1–2 as above) or `:scr2` (pools only, `cost = :risk`): the
   flow runs on the SCR2 relaxation (`scr2_weights`), a self-consistent finite-`n` correction of
   `S_∞` that is exact at vertices, and step 3 makes two starts from its weights, `scr2` (the `n`
   largest) and `scr2-qr` (pivoted-QR rounding, well conditioned at `n ≈ p`), so `nstarts + 1`
@@ -44,7 +45,8 @@ Arguments:
   `scr2_weights`) and to
   `optimize_points` or `exchange` (e.g. `maxiter`).
 - `nstarts`: multi-start. Steps 3–4 are run from `nstarts` starts and the design with the lowest
-  exact cost is kept (label-free). `nstarts = 1` is the single relaxation start above. Starts in
+  exact cost is kept (label-free). Default: 2 for a pool (the relaxation's start(s) plus
+  `natural`), 1 for continuous inputs. `nstarts = 1` is the single relaxation start above. Starts in
   order: continuous: `relaxation` (as above), the other rounding (`top-n` or `quantile`), `equal`
   (cell midpoints of `domain`), `equal-ends`, then random `jittered` equal spacing (±¼ cell),
   `stratified` (one uniform point per cell), `uniform`, cycling; discrete: `relaxation`,
@@ -73,8 +75,8 @@ d.points, d.cost, expected_risk(prob, range(-1, 1; length = 8); noise = 0.01)
 function optimal_design(prob::DesignProblem, n::Integer; noise::Real = 0.0,
                         candidates = prob.predict, discrete::Bool = false,
                         domain = discrete ? nothing : extrema(candidates), cost::Symbol = :risk,
-                        nstarts::Integer = 1, seed = 1, perturb_restarts::Integer = 0,
-                        relaxation::Symbol = :fisher_rao, weights_kwargs = (;), refine_kwargs = (;))
+                        nstarts::Integer = discrete ? 2 : 1, seed = 1, perturb_restarts::Integer = 0,
+                        relaxation::Symbol = :auto, weights_kwargs = (;), refine_kwargs = (;))
     candidates === nothing &&
         throw(ArgumentError("no candidates: pass `candidates`, or give the problem `predict` inputs"))
     nstarts >= 1 || throw(ArgumentError("nstarts must be at least 1, got $nstarts"))
@@ -83,8 +85,9 @@ function optimal_design(prob::DesignProblem, n::Integer; noise::Real = 0.0,
     1 <= n <= N || throw(ArgumentError("cannot choose n = $n of $N candidates"))
     c = design_cost(cost, noise, n)
     rng = Random.Xoshiro(seed)
-    relaxation in (:fisher_rao, :scr2) ||
-        throw(ArgumentError("relaxation must be :fisher_rao or :scr2, got $(repr(relaxation))"))
+    relaxation in (:auto, :fisher_rao, :scr2) ||
+        throw(ArgumentError("relaxation must be :auto, :fisher_rao or :scr2, got $(repr(relaxation))"))
+    relaxation === :auto && (relaxation = discrete && cost === :risk ? :scr2 : :fisher_rao)
     if relaxation === :scr2
         discrete || throw(ArgumentError("relaxation = :scr2 needs a pool (discrete = true)"))
         w = scr2_weights(c, prob, pool, n; weights_kwargs...).weights

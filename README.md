@@ -116,7 +116,8 @@ Continuous starts: the relaxation's quantiles and top weights, equal spacing, an
 stratified and uniform random points. Discrete starts: the relaxation's rounding, natural order,
 greedy, quantile rounding and random subsets. `seed` fixes the random starts;
 `perturb_restarts = k` adds `k` perturb-and-refine attempts on the winner. `nstarts = 1` (the
-default) is the single relaxation start. Per-start results are in `d.labels`, `d.start_costs` and
+default for continuous inputs) is the single relaxation start; for a pool the default is
+`nstarts = 2`, which adds the natural order. Per-start results are in `d.labels`, `d.start_costs` and
 `d.costs`.
 
 On the example above, `nstarts = 8` lowers the cost from 0.005333 to 0.005312. In tests with 8
@@ -124,18 +125,22 @@ starts the cost was never worse than one start: 0.45 of it on a Fourier problem 
 on a synthetic cluster-expansion pool (n = 2p), at 1.2–70× the run time. Use `nstarts ≈ 8` when
 n is near p (within about 2p) and for discrete pools.
 
-For a discrete pool near or above `n = p` at low noise, `relaxation = :scr2` replaces the
-relaxation of steps 1–2 by SCR2 (`scr2_weights`). It reads the weights as inclusion probabilities
+For a discrete pool with `cost = :risk`, the default `relaxation = :auto` uses SCR2
+(`scr2_weights`) in place of the relaxation of steps 1–2; pass `relaxation = :fisher_rao` for the
+previous behaviour (continuous candidates and `cost = :aliasing` always use Fisher–Rao). On a
+cluster-expansion pool (FCC binary, p = 100, 50 prior truths, paired) SCR2 lowered the held-out
+risk at n = p by 12 % relative to the Fisher–Rao start (4.3 paired SE) and was the best start at
+n = 2p. It reads the weights as inclusion probabilities
 `π = n w` and adds a self-consistent finite-`n` sampling correction, so at zero noise uniform
 weights no longer tie. At a vertex it equals the exact cost. Its weights give two starts, top-`n`
 and pivoted-QR rounding, and exchange runs from each. At exactly `n = p` the roundings can be
-near singular, so add `nstarts = 2` (natural order) there. On random-feature pools (p = 15,
+near singular; the default `nstarts = 2` for pools adds the natural order, which covers that case. On random-feature pools (p = 15,
 n = p to 2p, zero noise) it lowered the cost in 10 of 12 cases, by up to 8 %. On a 1D Legendre
 grid pool it can be worse (7 % at n = 7, p = 5), so compare it with the default start
 (`expected_risk`).
 
 ```julia
-d = optimal_design(prob, n; candidates = pool, discrete = true, relaxation = :scr2, nstarts = 2)
+d = optimal_design(prob, n; candidates = pool, discrete = true)   # SCR2 + natural by default
 ```
 
 ## Repository layout

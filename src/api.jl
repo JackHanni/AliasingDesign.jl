@@ -12,7 +12,8 @@ end
 """
     optimal_design(prob, n; noise = 0.0, candidates = prob.predict, discrete = false,
                    domain = extrema(candidates), cost = :risk, nstarts = 1, seed = 1,
-                   perturb_restarts = 0, weights_kwargs = (;), refine_kwargs = (;))
+                   perturb_restarts = 0, relaxation = :fisher_rao, weights_kwargs = (;),
+                   refine_kwargs = (;))
         -> (; points, cost, start, start_cost, weights, labels, start_costs, costs, winner, kicks)
 
 Choose `n` training inputs for `prob` by the four steps of the method, in one call:
@@ -32,7 +33,15 @@ Arguments:
   continuous input, a sorted grid (steps 1–3 run on it, step 4 then moves the points freely
   within `domain`). For a pool (`discrete = true`), any vector of inputs, e.g. structure indices.
 - `cost`: `:risk` (expected prediction risk, needs `predict` in `prob`) or `:aliasing`.
-- `weights_kwargs`, `refine_kwargs`: keyword arguments passed to `optimize_weights` and to
+- `relaxation`: `:fisher_rao` (steps 1–2 as above) or `:scr2` (pools only, `cost = :risk`): the
+  flow runs on the SCR2 relaxation (`scr2_weights`), a self-consistent finite-`n` correction of
+  `S_∞` that is exact at vertices, and step 3 makes two starts from its weights, `scr2` (the `n`
+  largest) and `scr2-qr` (pivoted-QR rounding, well conditioned at `n ≈ p`), so `nstarts + 1`
+  starts are run. For pools near or above `n = p` at low noise, where `S_∞` is flat in the weights
+  (at `noise = 0` uniform weights tie). At `n = p` the roundings can be near singular: use
+  `nstarts ≥ 2` (adds `natural`).
+- `weights_kwargs`, `refine_kwargs`: keyword arguments passed to `optimize_weights` (or
+  `scr2_weights`) and to
   `optimize_points` or `exchange` (e.g. `maxiter`).
 - `nstarts`: multi-start. Steps 3–4 are run from `nstarts` starts and the design with the lowest
   exact cost is kept (label-free). `nstarts = 1` is the single relaxation start above. Starts in
@@ -65,7 +74,7 @@ function optimal_design(prob::DesignProblem, n::Integer; noise::Real = 0.0,
                         candidates = prob.predict, discrete::Bool = false,
                         domain = discrete ? nothing : extrema(candidates), cost::Symbol = :risk,
                         nstarts::Integer = 1, seed = 1, perturb_restarts::Integer = 0,
-                        weights_kwargs = (;), refine_kwargs = (;))
+                        relaxation::Symbol = :fisher_rao, weights_kwargs = (;), refine_kwargs = (;))
     candidates === nothing &&
         throw(ArgumentError("no candidates: pass `candidates`, or give the problem `predict` inputs"))
     nstarts >= 1 || throw(ArgumentError("nstarts must be at least 1, got $nstarts"))
@@ -74,9 +83,19 @@ function optimal_design(prob::DesignProblem, n::Integer; noise::Real = 0.0,
     1 <= n <= N || throw(ArgumentError("cannot choose n = $n of $N candidates"))
     c = design_cost(cost, noise, n)
     rng = Random.Xoshiro(seed)
-    w = optimize_weights(c, prob, pool, fill(1 / N, N); cap = 1 / n, weights_kwargs...).weights
+    relaxation in (:fisher_rao, :scr2) ||
+        throw(ArgumentError("relaxation must be :fisher_rao or :scr2, got $(repr(relaxation))"))
+    if relaxation === :scr2
+        discrete || throw(ArgumentError("relaxation = :scr2 needs a pool (discrete = true)"))
+        w = scr2_weights(c, prob, pool, n; weights_kwargs...).weights
+        X = design_matrices(prob, pool)[1]
+        relax = Pair{String,Vector{Int}}["scr2" => select_points(w, n), "scr2-qr" => qr_round(X, w, n)]
+    else
+        w = optimize_weights(c, prob, pool, fill(1 / N, N); cap = 1 / n, weights_kwargs...).weights
+        relax = discrete ? Pair{String,Vector{Int}}["relaxation" => select_points(w, n)] : nothing
+    end
     if discrete
-        starts = discrete_starts(c, prob, pool, w, n, nstarts, rng)
+        starts = discrete_starts(c, prob, pool, w, n, nstarts, rng, relax)
         refine = s -> (r = exchange(c, prob, pool, s; fast = true, refine_kwargs...); (r.selected, r.cost))
         start_costs = [AliasingDesign.cost(c, prob, pool[s]) for (_, s) in starts]
         kick = s -> kick_subset(s, N, rng)
@@ -121,17 +140,20 @@ function continuous_starts(c, prob, pool, w, n, nstarts, domain, rng)
     return starts[1:nstarts]
 end
 
-function discrete_starts(c, prob, pool, w, n, nstarts, rng)
+# `relax`: the relaxation's start(s); with k of them, nstarts + k − 1 starts in all.
+function discrete_starts(c, prob, pool, w, n, nstarts, rng, relax)
     N = length(pool)
-    starts = Pair{String,Vector{Int}}["relaxation" => select_points(w, n), "natural" => collect(1:n)]
-    nstarts >= 3 && fast_supported(c) && push!(starts, "greedy" => greedy_select(c, prob, pool, n).selected)
-    nstarts > length(starts) && push!(starts, "quantile" => quantile_round(w, n))
-    while length(starts) < nstarts
-        perturbed = isodd(length(starts))
+    k = length(relax) - 1
+    m = nstarts + k
+    starts = [relax; "natural" => collect(1:n)]
+    m >= 3 + k && fast_supported(c) && push!(starts, "greedy" => greedy_select(c, prob, pool, n).selected)
+    m > length(starts) && push!(starts, "quantile" => quantile_round(w, n))
+    while length(starts) < m
+        perturbed = isodd(length(starts) - k)
         s = perturbed ? select_points(w .* exp.(randn(rng, N) ./ 2), n) : sort(Random.randperm(rng, N)[1:n])
         push!(starts, (perturbed ? "perturbed" : "random") => s)
     end
-    return starts[1:nstarts]
+    return starts[1:m]
 end
 
 # The n quantiles (i − ½)/n of the weight CDF over the pool order; a repeated index moves to the next free one.
